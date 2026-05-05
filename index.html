@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MERIDIAN</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap');
+
+:root{
+  --bg:#0a0a0f;--card:#12121a;--accent:#7fb583;--accent-dim:#4a6b4d;
+  --text-primary:#d4d0c8;--text-secondary:#6b6860;--text-ghost:#2a2a35;
+  --border-ghost:rgba(212,208,200,0.06);
+  --shadow-card:0 2px 40px rgba(0,0,0,0.6),0 0 0 1px rgba(255,255,255,0.03);
+  --shadow-glow:0 0 30px rgba(127,181,131,0.08);
+  --ts:0.8s cubic-bezier(0.23,1,0.32,1);
+  --tm:0.5s cubic-bezier(0.23,1,0.32,1);
+  --tf:0.2s ease;
+  --saturate:1;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text-primary);font-family:'DM Mono',monospace;font-weight:300;font-size:13px;overflow:hidden;cursor:none}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");opacity:0.025;pointer-events:none;z-index:9999;mix-blend-mode:overlay}
+
+#cursor{position:fixed;width:8px;height:8px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:99999;transform:translate(-50%,-50%);mix-blend-mode:screen;transition:background 0.5s}
+#cursor-ring{position:fixed;width:28px;height:28px;border:1px solid rgba(127,181,131,0.3);border-radius:50%;pointer-events:none;z-index:99998;transform:translate(-50%,-50%);transition:border-color 0.5s}
+#dream-canvas{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 2s}
+body.dreaming #dream-canvas{opacity:1}
+#shimmer{position:fixed;inset:0;pointer-events:none;z-index:100;background:linear-gradient(105deg,transparent 20%,rgba(255,210,100,0.045) 50%,transparent 80%);transform:translateX(-120%);transition:none}
+#shimmer.sweep{transition:transform 1.2s cubic-bezier(0.23,1,0.32,1);transform:translateX(120%)}
+#stress-overlay{position:fixed;inset:0;pointer-events:none;z-index:99;background:radial-gradient(ellipse at center,rgba(180,40,40,0.07) 0%,transparent 70%);opacity:0;transition:opacity 1s}
+body.stressed #stress-overlay{opacity:1}
+
+/* LAYOUT */
+#app{display:flex;width:100vw;height:100vh;filter:saturate(var(--saturate));transition:filter 3s;position:relative;z-index:2}
+
+/* SIDEBAR */
+#sidebar{width:220px;min-width:220px;background:var(--card);display:flex;flex-direction:column;padding:40px 24px;box-shadow:1px 0 0 var(--border-ghost),var(--shadow-card);position:relative;z-index:10;transition:transform var(--ts)}
+#wordmark{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;letter-spacing:0.35em;color:var(--text-primary);text-transform:uppercase;margin-bottom:8px;transition:letter-spacing 3s}
+#mood-row{display:flex;align-items:center;gap:8px;margin-bottom:48px}
+#mood-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex-shrink:0;transition:background 1.5s,box-shadow 1.5s}
+#mood-label{font-size:10px;color:var(--text-secondary);letter-spacing:0.15em;text-transform:uppercase}
+nav{display:flex;flex-direction:column;gap:4px}
+.nav-item{padding:10px 12px;border-radius:4px;color:var(--text-secondary);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;cursor:none;transition:color var(--tf),background var(--tf),padding-left var(--tm);position:relative}
+.nav-item::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:0;background:var(--accent);border-radius:1px;transition:height var(--tm)}
+.nav-item:hover,.nav-item.active{color:var(--text-primary);background:rgba(255,255,255,0.03);padding-left:20px}
+.nav-item:hover::before,.nav-item.active::before{height:16px}
+#sidebar-bottom{margin-top:auto;font-size:10px;color:var(--text-ghost);letter-spacing:0.08em;line-height:1.8}
+
+/* MAIN */
+#main{flex:1;overflow-y:auto;overflow-x:hidden;padding:48px 56px;scrollbar-width:thin;scrollbar-color:var(--text-ghost) transparent;transition:transform var(--ts)}
+#main::-webkit-scrollbar{width:3px}
+#main::-webkit-scrollbar-thumb{background:var(--text-ghost);border-radius:2px}
+
+/* PAGES */
+.page{display:none;animation:pageIn 0.4s cubic-bezier(0.23,1,0.32,1)}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.page-header{margin-bottom:48px}
+.page-header h1{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:300;font-style:italic;color:var(--text-primary);line-height:1.1;transition:letter-spacing 3s,transform 3s}
+.page-header p{margin-top:8px;color:var(--text-secondary);font-size:11px;letter-spacing:0.15em;text-transform:uppercase}
+
+/* STAT CARDS */
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:40px}
+.stat-card{background:var(--card);border-radius:8px;padding:28px 24px;box-shadow:var(--shadow-card);position:relative;overflow:hidden;cursor:none;transition:transform var(--tm),box-shadow var(--tm)}
+.stat-card::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04);pointer-events:none}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-card),var(--shadow-glow)}
+.stat-label{font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:16px}
+.stat-value{font-family:'Cormorant Garamond',serif;font-size:52px;font-weight:300;color:var(--text-primary);line-height:1}
+.stat-sub{margin-top:8px;font-size:10px;color:var(--accent-dim);letter-spacing:0.1em}
+.crack-overlay{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2s;border-radius:8px;overflow:hidden}
+.stat-card.cracked .crack-overlay{opacity:1}
+.healing .crack-overlay{opacity:0;transition:opacity 2.5s}
+
+/* SECTION */
+.section{background:var(--card);border-radius:8px;padding:32px;box-shadow:var(--shadow-card);margin-bottom:20px;position:relative;transition:transform var(--tm)}
+.section::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04);pointer-events:none}
+.section-title{font-size:10px;letter-spacing:0.25em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:24px;display:flex;align-items:center;gap:12px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border-ghost)}
+
+/* INPUTS */
+.m-input{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:4px;padding:10px 16px;color:var(--text-primary);font-family:'DM Mono',monospace;font-size:12px;font-weight:300;outline:none;transition:border-color var(--tf),box-shadow var(--tf);cursor:none;width:100%}
+.m-input::placeholder{color:var(--text-secondary);opacity:0.5}
+.m-input:focus{border-color:rgba(127,181,131,0.3);box-shadow:0 0 0 3px rgba(127,181,131,0.06)}
+.m-btn{background:rgba(127,181,131,0.08);border:1px solid rgba(127,181,131,0.2);border-radius:4px;padding:10px 20px;color:var(--accent);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.1em;cursor:none;transition:background var(--tf),border-color var(--tf),transform var(--tf);white-space:nowrap}
+.m-btn:hover{background:rgba(127,181,131,0.14);border-color:rgba(127,181,131,0.35)}
+.m-btn:active{transform:scale(0.97)}
+.m-btn.danger{color:#c07070;background:rgba(192,112,112,0.06);border-color:rgba(192,112,112,0.2)}
+.m-btn.danger:hover{background:rgba(192,112,112,0.12)}
+
+/* OVERVIEW TASKS */
+#task-input-row{display:flex;gap:12px;margin-bottom:20px}
+#task-input{flex:1}
+#task-list{display:flex;flex-direction:column;gap:2px}
+.task-item{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:4px;transition:background var(--tf),transform var(--tm),opacity var(--tm);position:relative;cursor:none}
+.task-item:hover{background:rgba(255,255,255,0.02)}
+.task-check{width:16px;height:16px;border:1px solid rgba(255,255,255,0.15);border-radius:2px;flex-shrink:0;cursor:none;transition:background var(--tf),border-color var(--tf);position:relative;display:flex;align-items:center;justify-content:center}
+.task-check:hover{border-color:var(--accent)}
+.task-check.checked{background:var(--accent);border-color:var(--accent)}
+.task-check.checked::after{content:'';width:8px;height:5px;border-left:1.5px solid #0a0a0f;border-bottom:1.5px solid #0a0a0f;transform:rotate(-45deg) translate(0,-1px)}
+.task-text{flex:1;font-size:12px;color:var(--text-primary);transition:color var(--tm),opacity var(--tm)}
+.task-item.done .task-text{color:var(--text-secondary);text-decoration:line-through;opacity:0.5}
+.task-delete{opacity:0;background:none;border:none;color:var(--text-secondary);font-size:16px;cursor:none;padding:2px 6px;border-radius:2px;line-height:1;transition:opacity var(--tf),color var(--tf)}
+.task-item:hover .task-delete{opacity:1}
+.task-delete:hover{color:#c07070}
+.task-ghost{height:40px;border:1px dashed rgba(255,255,255,0.08);border-radius:4px;animation:ghostFade 4s ease forwards;position:relative;overflow:hidden}
+.task-ghost::after{content:attr(data-rip);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:9px;letter-spacing:0.3em;color:var(--text-secondary);text-transform:uppercase;opacity:0.5}
+@keyframes ghostFade{0%{opacity:0.15}60%{opacity:0.1}100%{opacity:0;height:0;border:none}}
+.grief-flag{position:fixed;pointer-events:none;z-index:500;display:flex;flex-direction:column;align-items:center;animation:flagRise 2.5s ease forwards}
+@keyframes flagRise{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-60px);opacity:0}}
+.rip-text{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:10px;color:var(--text-secondary);letter-spacing:0.2em;margin-top:4px;white-space:nowrap}
+#thought-area{width:100%;min-height:100px;background:rgba(255,255,255,0.015);border:1px solid rgba(255,255,255,0.05);border-radius:4px;padding:16px;color:var(--text-primary);font-family:'Cormorant Garamond',serif;font-size:16px;font-weight:300;font-style:italic;line-height:1.7;outline:none;resize:none;cursor:none;transition:border-color var(--tf)}
+#thought-area:focus{border-color:rgba(127,181,131,0.2)}
+
+/* PARTICLES */
+.particle{position:fixed;width:4px;height:4px;border-radius:50%;pointer-events:none;z-index:200;animation:particleFly var(--dur,0.8s) ease forwards}
+@keyframes particleFly{0%{transform:translate(0,0) scale(1);opacity:0.8}100%{transform:translate(var(--tx,0),var(--ty,-40px)) scale(0);opacity:0}}
+.dust{position:fixed;pointer-events:none;z-index:5;opacity:0;transition:opacity 2s;font-size:6px;color:var(--text-ghost)}
+body.neglected .dust{opacity:1}
+
+/* EMOTIONAL STATE CSS */
+body.neglected .page-header h1{letter-spacing:0.08em;transform:rotate(-0.3deg) translateY(3px)}
+body.neglected #sidebar{transform:translateX(-3px)}
+body.neglected .stat-card:nth-child(1){transform:translateY(4px) rotate(0.2deg)}
+body.neglected .stat-card:nth-child(2){transform:translateY(-3px) rotate(-0.15deg)}
+body.neglected .stat-card:nth-child(3){transform:translateY(5px) rotate(0.25deg)}
+body.neglected #wordmark{letter-spacing:0.5em}
+body.satisfied .stat-card,body.satisfied .section,body.satisfied .k-col,body.satisfied .settings-section{transform:translateY(-4px)}
+@keyframes flinch{0%{transform:translateY(0)}30%{transform:translateY(-3px)}60%{transform:translateY(1px)}100%{transform:translateY(0)}}
+.flinching{animation:flinch 0.25s ease}
+@keyframes wakeUp{0%{transform:scale(0.998)}50%{transform:scale(1.002)}100%{transform:scale(1)}}
+.waking{animation:wakeUp 0.6s cubic-bezier(0.34,1.56,0.64,1)}
+
+/* ══ TASKS PAGE — KANBAN ══ */
+.kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.k-col{background:rgba(255,255,255,0.015);border-radius:8px;padding:20px;min-height:320px;transition:transform var(--tm)}
+.k-col-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.k-col-title{font-size:9px;letter-spacing:0.3em;text-transform:uppercase;color:var(--text-secondary)}
+.k-col-count{background:rgba(127,181,131,0.1);color:var(--accent);border-radius:10px;padding:2px 8px;font-size:9px}
+.k-card{background:var(--card);border-radius:6px;padding:14px 16px;margin-bottom:8px;box-shadow:var(--shadow-card);cursor:none;transition:transform var(--tf),box-shadow var(--tf);border-left:2px solid transparent}
+.k-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-card),var(--shadow-glow)}
+.k-card.p-high{border-left-color:#c07070}
+.k-card.p-med{border-left-color:#c0a070}
+.k-card.p-low{border-left-color:var(--accent)}
+.k-card-title{font-size:12px;color:var(--text-primary);margin-bottom:8px;line-height:1.4}
+.k-card-actions{display:flex;align-items:center;gap:8px}
+.k-tag{padding:2px 7px;border-radius:3px;font-size:9px;letter-spacing:0.1em;background:rgba(127,181,131,0.08);color:var(--accent-dim)}
+.k-action-btn{background:none;border:none;color:var(--text-secondary);cursor:none;font-size:13px;padding:2px 5px;border-radius:3px;transition:color var(--tf),background var(--tf);line-height:1}
+.k-action-btn:hover{color:var(--text-primary);background:rgba(255,255,255,0.05)}
+.k-add-row{display:flex;gap:8px;margin-top:14px}
+.k-add-input{flex:1;font-size:11px;padding:8px 12px}
+.k-add-btn{padding:8px 12px;font-size:10px}
+
+/* ══ ARCHIVE PAGE ══ */
+.archive-filters{display:flex;gap:8px;margin-bottom:32px;flex-wrap:wrap}
+.filter-btn{padding:6px 16px;border-radius:20px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-secondary);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.12em;cursor:none;transition:all var(--tf)}
+.filter-btn:hover,.filter-btn.active{background:rgba(127,181,131,0.08);border-color:rgba(127,181,131,0.3);color:var(--accent)}
+.archive-timeline{position:relative;padding-left:24px}
+.archive-timeline::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,transparent,var(--border-ghost) 8%,var(--border-ghost) 92%,transparent)}
+.archive-entry{position:relative;margin-bottom:28px;padding-left:20px}
+.archive-entry::before{content:'';position:absolute;left:-27px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:1px solid var(--accent);box-shadow:0 0 6px rgba(127,181,131,0.3)}
+.archive-date{font-size:9px;color:var(--text-secondary);letter-spacing:0.2em;text-transform:uppercase;margin-bottom:8px}
+.archive-card{background:var(--card);border-radius:6px;padding:20px 24px;box-shadow:var(--shadow-card);transition:transform var(--tf)}
+.archive-card:hover{transform:translateX(4px)}
+.archive-card-title{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:300;color:var(--text-primary);margin-bottom:6px}
+.archive-card-body{font-size:12px;color:var(--text-secondary);line-height:1.7;font-family:'Cormorant Garamond',serif;font-style:italic}
+.archive-card-tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.a-tag{padding:2px 8px;border-radius:3px;font-size:9px;letter-spacing:0.1em;background:rgba(255,255,255,0.03);color:var(--text-secondary);border:1px solid var(--border-ghost)}
+.archive-type-badge{display:inline-block;padding:1px 7px;border-radius:3px;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;margin-left:8px}
+.badge-thought{background:rgba(127,181,131,0.08);color:var(--accent-dim)}
+.badge-task{background:rgba(106,95,160,0.1);color:#8a80c0}
+.badge-note{background:rgba(192,160,112,0.1);color:#c0a070}
+.archive-empty{text-align:center;padding:80px 20px;color:var(--text-ghost);font-family:'Cormorant Garamond',serif;font-style:italic;font-size:20px;line-height:1.8}
+
+/* ══ SETTINGS PAGE ══ */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.settings-section{background:var(--card);border-radius:8px;padding:28px;box-shadow:var(--shadow-card);position:relative;transition:transform var(--tm)}
+.settings-section.full{grid-column:1/-1}
+.settings-section::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04);pointer-events:none}
+.s-title{font-size:9px;letter-spacing:0.28em;text-transform:uppercase;color:var(--accent);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.s-title::after{content:'';flex:1;height:1px;background:var(--border-ghost)}
+.s-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border-ghost);gap:16px}
+.s-row:last-child{border-bottom:none;padding-bottom:0}
+.s-label{font-size:11px;color:var(--text-primary);letter-spacing:0.05em}
+.s-sub{font-size:10px;color:var(--text-secondary);margin-top:2px}
+.toggle{position:relative;width:36px;height:20px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-track{position:absolute;inset:0;background:rgba(255,255,255,0.08);border-radius:10px;cursor:none;transition:background 0.3s}
+.toggle input:checked+.toggle-track{background:var(--accent-dim)}
+.toggle-thumb{position:absolute;width:14px;height:14px;background:#d4d0c8;border-radius:50%;top:3px;left:3px;transition:transform 0.3s;pointer-events:none}
+.toggle input:checked~.toggle-thumb{transform:translateX(16px)}
+.s-slider{-webkit-appearance:none;appearance:none;width:100px;height:2px;background:rgba(255,255,255,0.1);border-radius:1px;outline:none;cursor:none}
+.s-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--accent);cursor:none}
+.mood-history{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:4px;height:80px;align-items:flex-end}
+.mood-bar-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.mood-bar{width:100%;border-radius:3px 3px 0 0;transition:height 0.8s cubic-bezier(0.23,1,0.32,1)}
+.mood-day-label{font-size:8px;color:var(--text-secondary);letter-spacing:0.05em}
+.about-card{background:var(--card);border-radius:8px;padding:36px 32px;box-shadow:var(--shadow-card);text-align:center;grid-column:1/-1;position:relative}
+.about-card::after{content:'';position:absolute;inset:0;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04);pointer-events:none}
+.about-name{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:300;letter-spacing:0.25em;color:var(--text-primary);margin-bottom:4px}
+.about-ver{font-size:10px;color:var(--text-secondary);letter-spacing:0.2em}
+.about-desc{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:var(--text-secondary);max-width:420px;margin:20px auto 0;line-height:1.9}
+.danger-zone{border:1px solid rgba(192,112,112,0.15)!important}
+.danger-zone .s-title{color:#c07070}
+.danger-zone .s-title::after{background:rgba(192,112,112,0.15)}
+
+/* DEBUG */
+#debug{position:fixed;bottom:20px;right:20px;background:rgba(0,0,0,0.88);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:16px 20px;font-size:10px;letter-spacing:0.1em;color:var(--text-secondary);z-index:99990;display:none;min-width:200px;backdrop-filter:blur(10px);line-height:2}
+#debug.visible{display:block}
+#debug .db-title{color:var(--accent);letter-spacing:0.2em;text-transform:uppercase;font-size:9px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:6px}
+#debug span{color:var(--text-primary)}
+</style>
+</head>
+<body>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<canvas id="dream-canvas"></canvas>
+<div id="shimmer"></div>
+<div id="stress-overlay"></div>
+
+<div id="app">
+<aside id="sidebar">
+  <div id="wordmark">Meridian</div>
+  <div id="mood-row"><div id="mood-dot"></div><span id="mood-label">present</span></div>
+  <nav>
+    <div class="nav-item active" data-page="overview">Overview</div>
+    <div class="nav-item" data-page="tasks">Tasks</div>
+    <div class="nav-item" data-page="archive">Archive</div>
+    <div class="nav-item" data-page="settings">Settings</div>
+  </nav>
+  <div id="sidebar-bottom">meridian v0.2<br>quietly aware<br>of everything</div>
+</aside>
+
+<main id="main">
+
+  <!-- OVERVIEW -->
+  <div class="page active" id="page-overview">
+    <div class="page-header">
+      <h1 id="greeting">Good evening.</h1>
+      <p>The interface is watching. Gently.</p>
+    </div>
+    <div id="stats">
+      <div class="stat-card">
+        <div class="crack-overlay"><svg viewBox="0 0 300 150" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="280,10 265,35 275,42 258,70 268,78 245,120" fill="none" stroke="rgba(200,180,160,0.25)" stroke-width="0.8"/></svg></div>
+        <div class="stat-label">Sessions</div><div class="stat-value" id="val-sessions">07</div><div class="stat-sub">↑ 2 from yesterday</div>
+      </div>
+      <div class="stat-card">
+        <div class="crack-overlay"><svg viewBox="0 0 300 150" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="20,5 38,30 28,38 45,68 35,74 55,110 48,130" fill="none" stroke="rgba(200,180,160,0.25)" stroke-width="0.8"/></svg></div>
+        <div class="stat-label">Completed</div><div class="stat-value" id="val-completed">03</div><div class="stat-sub">of 11 intentions</div>
+      </div>
+      <div class="stat-card">
+        <div class="crack-overlay"><svg viewBox="0 0 300 150" style="position:absolute;inset:0;width:100%;height:100%"><polyline points="150,5 138,28 148,34 130,60 142,68 120,100 132,108 110,145" fill="none" stroke="rgba(200,180,160,0.25)" stroke-width="0.8"/></svg></div>
+        <div class="stat-label">Streak</div><div class="stat-value" id="val-streak">12</div><div class="stat-sub">days unbroken</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-title">Today's intentions</div>
+      <div id="task-input-row">
+        <input id="task-input" class="m-input" type="text" placeholder="name what needs doing...">
+        <button id="add-btn" class="m-btn">+ add</button>
+      </div>
+      <div id="task-list"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">Today's thought</div>
+      <textarea id="thought-area" rows="4" placeholder="what are you carrying today..."></textarea>
+      <button id="save-btn" class="m-btn" style="margin-top:14px;float:right;letter-spacing:0.15em;text-transform:uppercase">Save</button>
+      <div style="clear:both"></div>
+    </div>
+  </div>
+
+  <!-- TASKS PAGE -->
+  <div class="page" id="page-tasks">
+    <div class="page-header">
+      <h1>Intentions.</h1>
+      <p>Three states of becoming</p>
+    </div>
+    <div class="kanban">
+      <div class="k-col">
+        <div class="k-col-header"><span class="k-col-title">To begin</span><span class="k-col-count" id="k-todo-count">0</span></div>
+        <div id="k-todo"></div>
+        <div class="k-add-row">
+          <input class="m-input k-add-input" data-col="todo" placeholder="add intention...">
+          <button class="m-btn k-add-btn" data-col="todo">+</button>
+        </div>
+      </div>
+      <div class="k-col">
+        <div class="k-col-header"><span class="k-col-title">In motion</span><span class="k-col-count" id="k-doing-count">0</span></div>
+        <div id="k-doing"></div>
+        <div class="k-add-row">
+          <input class="m-input k-add-input" data-col="doing" placeholder="add intention...">
+          <button class="m-btn k-add-btn" data-col="doing">+</button>
+        </div>
+      </div>
+      <div class="k-col">
+        <div class="k-col-header"><span class="k-col-title">At rest</span><span class="k-col-count" id="k-done-count">0</span></div>
+        <div id="k-done"></div>
+        <div class="k-add-row">
+          <input class="m-input k-add-input" data-col="done" placeholder="add intention...">
+          <button class="m-btn k-add-btn" data-col="done">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARCHIVE PAGE -->
+  <div class="page" id="page-archive">
+    <div class="page-header">
+      <h1>The record.</h1>
+      <p>What was carried, what was laid down</p>
+    </div>
+    <div class="archive-filters">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="thought">Thoughts</button>
+      <button class="filter-btn" data-filter="task">Tasks</button>
+      <button class="filter-btn" data-filter="note">Notes</button>
+    </div>
+    <div class="archive-timeline" id="archive-list"></div>
+  </div>
+
+  <!-- SETTINGS PAGE -->
+  <div class="page" id="page-settings">
+    <div class="page-header">
+      <h1>Calibration.</h1>
+      <p>How the interface understands you</p>
+    </div>
+    <div class="settings-grid">
+
+      <div class="settings-section">
+        <div class="s-title">Behavior</div>
+        <div class="s-row"><div><div class="s-label">Neglect detection</div><div class="s-sub">Drift after 15s idle</div></div><label class="toggle"><input type="checkbox" id="tog-neglect" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Stress detection</div><div class="s-sub">React to rapid clicking</div></div><label class="toggle"><input type="checkbox" id="tog-stress" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Dream state</div><div class="s-sub">Drift into abstraction at 30s</div></div><label class="toggle"><input type="checkbox" id="tog-dream" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Grief rituals</div><div class="s-sub">Flag + bell on deletion</div></div><label class="toggle"><input type="checkbox" id="tog-grief" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="s-title">Appearance</div>
+        <div class="s-row"><div><div class="s-label">Custom cursor</div><div class="s-sub">Mood-reactive dot</div></div><label class="toggle"><input type="checkbox" id="tog-cursor" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Particle effects</div><div class="s-sub">Burst on satisfaction</div></div><label class="toggle"><input type="checkbox" id="tog-particles" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Transition speed</div><div class="s-sub">Animation multiplier</div></div><input type="range" class="s-slider" id="sl-speed" min="0.3" max="2.5" step="0.1" value="1"></div>
+        <div class="s-row"><div><div class="s-label">Accent color</div><div class="s-sub">Interface mood color</div></div><input type="color" id="color-accent" value="#7fb583" style="background:none;border:1px solid rgba(255,255,255,0.1);border-radius:4px;width:36px;height:24px;cursor:none;padding:2px"></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="s-title">Mood this week</div>
+        <div class="mood-history" id="mood-history"></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="s-title">Presence</div>
+        <div class="s-row"><div><div class="s-label">Sound</div><div class="s-sub">Bell tone on grief</div></div><label class="toggle"><input type="checkbox" id="tog-sound" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row"><div><div class="s-label">Debug panel</div><div class="s-sub">Backtick ` to toggle</div></div><label class="toggle"><input type="checkbox" id="tog-debug"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="s-row" style="border:none"><div><div class="s-label">Current mood</div><div class="s-sub" id="s-current-mood">present</div></div><div id="s-mood-dot" style="width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);transition:all 1.5s"></div></div>
+      </div>
+
+      <div class="about-card">
+        <div class="about-name">MERIDIAN</div>
+        <div class="about-ver">v0.2 · quietly aware of everything</div>
+        <div class="about-desc">An interface that remembers how you treat it. It notices when you leave. It flinches when you're rough. It grieves what you delete. Built with pure HTML, CSS, and the Web Audio API — no framework, no dependency, just feeling.</div>
+      </div>
+
+      <div class="settings-section full danger-zone">
+        <div class="s-title">Danger zone</div>
+        <div class="s-row"><div><div class="s-label">Clear all tasks</div><div class="s-sub">Remove all intentions from overview</div></div><button class="m-btn danger" id="clear-tasks-btn">clear</button></div>
+        <div class="s-row"><div><div class="s-label">Clear archive</div><div class="s-sub">Erase all saved entries permanently</div></div><button class="m-btn danger" id="clear-archive-btn">clear</button></div>
+        <div class="s-row"><div><div class="s-label">Reset everything</div><div class="s-sub">Return to factory defaults</div></div><button class="m-btn danger" id="reset-btn">reset</button></div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+</div>
+
+<div id="debug">
+  <div class="db-title">◈ meridian debug</div>
+  state: <span id="db-state">present</span><br>
+  page: <span id="db-page">overview</span><br>
+  idle: <span id="db-idle">0s</span><br>
+  clicks/2s: <span id="db-clicks">0</span><br>
+  saturate: <span id="db-sat">1.0</span><br>
+  tasks: <span id="db-tasks">0</span>
+</div>
+
+<script>
+// ══ STATE ══
+const S={
+  mood:'present',page:'overview',idleTime:0,clickTimes:[],saturate:1,
+  dustParticles:[],dreamShapes:[],dreamAnimFrame:null,stressTimer:null,satisfiedTimer:null,debugVisible:false,
+  completedCount:+((sessionStorage.getItem('completed'))||3),
+  sessionCount:+((sessionStorage.getItem('sessions'))||7),
+  streak:+((sessionStorage.getItem('streak'))||12),
+  tasks:JSON.parse(sessionStorage.getItem('tasks')||'["prepare the brief","write without stopping","let go of one thing"]'),
+  kanban:JSON.parse(sessionStorage.getItem('kanban')||'{"todo":["design the impossible","question every default"],"doing":["build in silence"],"done":["wake up early"]}'),
+  archive:JSON.parse(sessionStorage.getItem('archive')||'null'),
+  thought:sessionStorage.getItem('thought')||'',
+  cfg:JSON.parse(sessionStorage.getItem('cfg')||'{}'),
+};
+if(!S.archive){
+  S.archive=[
+    {date:'May 05, 2026',type:'thought',title:'On stillness',body:'The hardest thing is not moving when movement feels like progress.',tags:['reflection','morning']},
+    {date:'May 04, 2026',type:'task',title:'Completed 4 intentions',body:'Let go of the revision. Sent the document. Closed the loop.',tags:['productivity']},
+    {date:'May 03, 2026',type:'note',title:'A fragment',body:'The interface noticed I was gone for three minutes. It grieved a little.',tags:['observation']},
+    {date:'May 01, 2026',type:'thought',title:'What remains',body:'After everything is done, what you kept is who you are.',tags:['philosophy']},
+  ];
+}
+
+// ══ ELEMENTS ══
+const $=id=>document.getElementById(id);
+const cursor=$('cursor'),cursorRing=$('cursor-ring'),moodDot=$('mood-dot'),moodLabel=$('mood-label');
+const shimmer=$('shimmer'),dbg=$('debug'),canvas=$('dream-canvas'),ctx=canvas.getContext('2d'),body=document.body;
+const addBtn=$('add-btn'),saveBtn=$('save-btn'),taskInput=$('task-input'),taskList=$('task-list'),thoughtArea=$('thought-area');
+const IDLE_NEGLECT=15000,IDLE_DREAM=30000,STRESS_N=5,STRESS_W=2000;
+
+// ══ INIT ══
+function init(){
+  $('val-sessions').textContent=String(S.sessionCount).padStart(2,'0');
+  $('val-completed').textContent=String(S.completedCount).padStart(2,'0');
+  $('val-streak').textContent=String(S.streak).padStart(2,'0');
+  const h=new Date().getHours();
+  $('greeting').textContent=h<5?'Still awake.':h<12?'Good morning.':h<17?'Good afternoon.':h<21?'Good evening.':'Late again.';
+  thoughtArea.value=S.thought;
+  renderTasks();renderKanban();renderArchive('all');renderMoodHistory();
+  initSettings();resizeCanvas();spawnDust();
+  setInterval(tickIdle,1000);setInterval(updateDebug,500);
+  sessionStorage.setItem('sessions',S.sessionCount+1);
+  updateMood('present');
+}
+
+// ══ CURSOR ══
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{cx=e.clientX;cy=e.clientY;cursor.style.left=cx+'px';cursor.style.top=cy+'px';onActivity();});
+(function ring(){rx+=(cx-rx)*0.12;ry+=(cy-ry)*0.12;cursorRing.style.left=rx+'px';cursorRing.style.top=ry+'px';requestAnimationFrame(ring);})();
+
+// ══ NAVIGATION ══
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    $('page-'+item.dataset.page).classList.add('active');
+    S.page=item.dataset.page;onActivity();
+  });
+});
+
+// ══ IDLE ══
+let lastAct=Date.now();
+function onActivity(){
+  const was=S.mood==='neglected'||S.mood==='dreaming';
+  lastAct=Date.now();S.idleTime=0;
+  if(was)wakeUp();
+  if(S.mood==='dreaming')exitDream();
+}
+function tickIdle(){
+  S.idleTime=Math.floor((Date.now()-lastAct)/1000);
+  if(S.idleTime>=IDLE_DREAM/1000&&S.mood!=='dreaming'&&S.cfg.dream!==false)enterDream();
+  else if(S.idleTime>=IDLE_NEGLECT/1000&&S.mood==='present'&&S.cfg.neglect!==false)enterNeglect();
+  if(S.mood==='neglected'||S.mood==='dreaming')S.saturate=Math.max(0.3,S.saturate-0.02);
+  else if(S.mood!=='stressed')S.saturate=Math.min(1,S.saturate+0.05);
+  $('app').style.setProperty('--saturate',S.saturate);
+}
+['keydown','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,onActivity,{passive:true}));
+
+// ══ NEGLECT ══
+function enterNeglect(){if(S.mood==='neglected')return;updateMood('neglected');body.classList.add('neglected');animateDust(true);}
+function wakeUp(){body.classList.remove('neglected');animateDust(false);body.classList.add('waking');setTimeout(()=>body.classList.remove('waking'),700);updateMood('present');}
+
+// ══ DUST ══
+const dk=document.createElement('style');
+dk.textContent='@keyframes dF{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--x),calc(var(--y)*.5))}75%{transform:translate(calc(var(--x)*-.7),var(--y))}}';
+document.head.appendChild(dk);
+function spawnDust(){for(let i=0;i<12;i++){const d=document.createElement('div');d.className='dust';d.innerHTML='·';d.style.left=Math.random()*100+'vw';d.style.top=Math.random()*100+'vh';d.style.setProperty('--x',(Math.random()*80-40)+'px');d.style.setProperty('--y',(Math.random()*-80-20)+'px');d.style.animation=`dF ${6+Math.random()*8}s ease-in-out infinite ${Math.random()*6}s`;body.appendChild(d);S.dustParticles.push(d);}}
+function animateDust(show){S.dustParticles.forEach(d=>d.style.opacity=show?'1':'0');}
+
+// ══ STRESS ══
+document.addEventListener('click',e=>{
+  onActivity();if(S.cfg.stress===false)return;
+  const now=Date.now();S.clickTimes.push(now);S.clickTimes=S.clickTimes.filter(t=>now-t<STRESS_W);
+  if(S.clickTimes.length>=STRESS_N)enterStress();
+});
+function enterStress(){if(S.mood==='stressed')return;updateMood('stressed');body.classList.add('stressed');document.querySelectorAll('.stat-card,.section,.k-col,.settings-section').forEach(el=>{el.classList.add('flinching','cracked');setTimeout(()=>el.classList.remove('flinching'),300);});clearTimeout(S.stressTimer);S.stressTimer=setTimeout(healStress,3000);}
+function healStress(){body.classList.remove('stressed');document.querySelectorAll('.stat-card,.section,.k-col,.settings-section').forEach(el=>{el.classList.add('healing');el.classList.remove('cracked');setTimeout(()=>el.classList.remove('healing'),2600);});updateMood('present');}
+
+// ══ SATISFACTION ══
+function triggerSatisfaction(el){
+  updateMood('satisfied');body.classList.add('satisfied');
+  shimmer.classList.remove('sweep');void shimmer.offsetWidth;shimmer.classList.add('sweep');
+  if(el&&S.cfg.particles!==false){const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,8);}
+  clearTimeout(S.satisfiedTimer);S.satisfiedTimer=setTimeout(()=>{body.classList.remove('satisfied');updateMood('present');},900);
+}
+function burst(ox,oy,n){for(let i=0;i<n;i++){const p=document.createElement('div');p.className='particle';const a=(Math.PI*2/n)*i,d=30+Math.random()*30;p.style.cssText=`left:${ox}px;top:${oy}px;--tx:${Math.cos(a)*d}px;--ty:${Math.sin(a)*d-20}px;--dur:${.5+Math.random()*.5}s;background:${Math.random()>.5?'var(--accent)':'rgba(255,210,100,.7)'}`;body.appendChild(p);setTimeout(()=>p.remove(),1000);}}
+
+// ══ GRIEF ══
+function triggerGrief(el,text){
+  const r=el.getBoundingClientRect();
+  if(S.cfg.sound!==false)playBell();
+  if(S.cfg.grief!==false){const f=document.createElement('div');f.className='grief-flag';f.style.left=(r.left+r.width/2-12)+'px';f.style.top=(r.top-10)+'px';f.innerHTML=`<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><line x1="6" y1="4" x2="6" y2="20" stroke="#6b6860" stroke-width="1.2"/><path d="M6 4 L18 8 L6 12" fill="rgba(80,80,90,0.6)" stroke="#6b6860" stroke-width="0.8"/></svg><span class="rip-text">— at rest —</span>`;body.appendChild(f);setTimeout(()=>f.remove(),2500);}
+  const g=document.createElement('div');g.className='task-ghost';g.dataset.rip=text.slice(0,20);el.parentNode.insertBefore(g,el.nextSibling);setTimeout(()=>{if(g.parentNode)g.remove();},4500);
+}
+function playBell(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type='sine';o.frequency.setValueAtTime(440,a.currentTime);o.frequency.exponentialRampToValueAtTime(380,a.currentTime+1.2);g.gain.setValueAtTime(0.18,a.currentTime);g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+2);o.start(a.currentTime);o.stop(a.currentTime+2);}catch(e){}}
+
+// ══ DREAM ══
+function enterDream(){if(S.mood==='dreaming')return;updateMood('dreaming');body.classList.add('dreaming','neglected');addBtn.textContent='+ wish for';saveBtn.textContent='remember';taskInput.placeholder='name what you long for...';initDream();}
+function exitDream(){body.classList.remove('dreaming','neglected');addBtn.textContent='+ add';saveBtn.textContent='Save';taskInput.placeholder='name what needs doing...';animateDust(false);wakeUp();if(S.dreamAnimFrame){cancelAnimationFrame(S.dreamAnimFrame);S.dreamAnimFrame=null;}ctx.clearRect(0,0,canvas.width,canvas.height);}
+function resizeCanvas(){canvas.width=innerWidth;canvas.height=innerHeight;}
+window.addEventListener('resize',resizeCanvas);
+function initDream(){S.dreamShapes=[];for(let i=0;i<8;i++)S.dreamShapes.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,r:60+Math.random()*120,sides:Math.floor(3+Math.random()*5),rot:Math.random()*Math.PI*2,rs:(Math.random()-.5)*.003,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,op:.02+Math.random()*.025});drawDream();}
+function drawDream(){ctx.clearRect(0,0,canvas.width,canvas.height);S.dreamShapes.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.rot+=s.rs;if(s.x<-s.r)s.x=canvas.width+s.r;if(s.x>canvas.width+s.r)s.x=-s.r;if(s.y<-s.r)s.y=canvas.height+s.r;if(s.y>canvas.height+s.r)s.y=-s.r;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot);ctx.beginPath();for(let i=0;i<=s.sides;i++){const a=(i/s.sides)*Math.PI*2;i===0?ctx.moveTo(Math.cos(a)*s.r,Math.sin(a)*s.r):ctx.lineTo(Math.cos(a)*s.r,Math.sin(a)*s.r);}ctx.closePath();ctx.strokeStyle=`rgba(127,181,131,${s.op})`;ctx.lineWidth=0.8;ctx.stroke();ctx.restore();});if(S.mood==='dreaming')S.dreamAnimFrame=requestAnimationFrame(drawDream);}
+
+// ══ MOOD ══
+const MOODS={present:{c:'#7fb583',l:'present',s:'0 0 8px #7fb583'},neglected:{c:'#4a4a5a',l:'drifting',s:'0 0 8px #4a4a5a'},stressed:{c:'#b05555',l:'stressed',s:'0 0 12px #b05555'},satisfied:{c:'#d4b860',l:'content',s:'0 0 14px #d4b860'},dreaming:{c:'#6a5fa0',l:'dreaming',s:'0 0 12px #6a5fa0'}};
+function updateMood(mood){S.mood=mood;const m=MOODS[mood]||MOODS.present;moodDot.style.background=m.c;moodDot.style.boxShadow=m.s;moodLabel.textContent=m.l;cursor.style.background=m.c;cursorRing.style.borderColor=m.c+'50';const sd=$('s-mood-dot');if(sd){sd.style.background=m.c;sd.style.boxShadow=m.s;}const sl=$('s-current-mood');if(sl)sl.textContent=m.l;}
+
+// ══ OVERVIEW TASKS ══
+function renderTasks(){
+  taskList.innerHTML='';
+  S.tasks.forEach((text,i)=>{
+    const item=document.createElement('div');item.className='task-item';
+    const chk=document.createElement('div');chk.className='task-check';
+    chk.addEventListener('click',()=>{item.classList.toggle('done');chk.classList.toggle('checked');if(item.classList.contains('done')){S.completedCount++;$('val-completed').textContent=String(S.completedCount).padStart(2,'0');sessionStorage.setItem('completed',S.completedCount);archiveSave('task','Task completed',text,['done']);}triggerSatisfaction(item);});
+    const lbl=document.createElement('div');lbl.className='task-text';lbl.textContent=text;
+    const del=document.createElement('button');del.className='task-delete';del.textContent='×';
+    del.addEventListener('click',e=>{e.stopPropagation();triggerGrief(item,text);item.style.opacity='0';item.style.transform='translateX(-8px)';setTimeout(()=>{S.tasks.splice(i,1);sessionStorage.setItem('tasks',JSON.stringify(S.tasks));renderTasks();},400);});
+    item.append(chk,lbl,del);taskList.appendChild(item);
+  });
+}
+addBtn.addEventListener('click',()=>{const v=taskInput.value.trim();if(!v)return;S.tasks.push(v);sessionStorage.setItem('tasks',JSON.stringify(S.tasks));taskInput.value='';renderTasks();onActivity();});
+taskInput.addEventListener('keydown',e=>{if(e.key==='Enter')addBtn.click();});
+saveBtn.addEventListener('click',()=>{S.thought=thoughtArea.value;sessionStorage.setItem('thought',S.thought);if(S.thought.trim())archiveSave('thought',"Today's thought",S.thought,['reflection']);triggerSatisfaction(saveBtn);onActivity();});
+
+// ══ KANBAN ══
+const PRIO=['p-high','p-med','p-low'];
+function renderKanban(){
+  ['todo','doing','done'].forEach(col=>{
+    const el=$(('k-'+col));el.innerHTML='';
+    (S.kanban[col]||[]).forEach((text,i)=>{
+      const card=document.createElement('div');card.className='k-card '+PRIO[i%3];
+      const cols=['todo','doing','done'];const nextCol=cols[(cols.indexOf(col)+1)%3];
+      const tag=col==='todo'?'pending':col==='doing'?'active':'complete';
+      card.innerHTML=`<div class="k-card-title">${text}</div><div class="k-card-actions"><span class="k-tag">${tag}</span><button class="k-action-btn" title="Move to next" style="margin-left:auto">→</button><button class="k-action-btn" title="Delete">×</button></div>`;
+      card.querySelectorAll('.k-action-btn')[0].addEventListener('click',()=>{S.kanban[col].splice(i,1);S.kanban[nextCol].push(text);sessionStorage.setItem('kanban',JSON.stringify(S.kanban));renderKanban();triggerSatisfaction(card);});
+      card.querySelectorAll('.k-action-btn')[1].addEventListener('click',()=>{triggerGrief(card,text);card.style.opacity='0';setTimeout(()=>{S.kanban[col].splice(i,1);sessionStorage.setItem('kanban',JSON.stringify(S.kanban));renderKanban();},400);});
+      el.appendChild(card);
+    });
+    $(('k-'+col+'-count')).textContent=S.kanban[col].length;
+  });
+}
+document.querySelectorAll('.k-add-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const col=btn.dataset.col;const inp=document.querySelector(`.k-add-input[data-col="${col}"]`);
+    const v=inp.value.trim();if(!v)return;S.kanban[col].push(v);inp.value='';
+    sessionStorage.setItem('kanban',JSON.stringify(S.kanban));renderKanban();onActivity();
+  });
+});
+document.querySelectorAll('.k-add-input').forEach(inp=>{inp.addEventListener('keydown',e=>{if(e.key==='Enter')document.querySelector(`.k-add-btn[data-col="${inp.dataset.col}"]`).click();});});
+
+// ══ ARCHIVE ══
+function archiveSave(type,title,bodyTxt,tags){
+  const d=new Date();S.archive.unshift({date:d.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}),type,title,body:bodyTxt.slice(0,200),tags});
+  sessionStorage.setItem('archive',JSON.stringify(S.archive));
+  if(S.page==='archive')renderArchive(document.querySelector('.filter-btn.active')?.dataset.filter||'all');
+}
+function renderArchive(filter){
+  const list=$('archive-list');
+  const entries=filter==='all'?S.archive:S.archive.filter(e=>e.type===filter);
+  if(!entries.length){list.innerHTML='<div class="archive-empty">Nothing here yet.<br>The record awaits your words.</div>';return;}
+  list.innerHTML=entries.map(e=>`<div class="archive-entry"><div class="archive-date">${e.date}<span class="archive-type-badge badge-${e.type}">${e.type}</span></div><div class="archive-card"><div class="archive-card-title">${e.title}</div><div class="archive-card-body">${e.body}</div><div class="archive-card-tags">${(e.tags||[]).map(t=>`<span class="a-tag">${t}</span>`).join('')}</div></div></div>`).join('');
+}
+document.querySelectorAll('.filter-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderArchive(btn.dataset.filter);onActivity();});});
+
+// ══ SETTINGS ══
+function initSettings(){
+  const toggles={neglect:'tog-neglect',stress:'tog-stress',dream:'tog-dream',grief:'tog-grief',sound:'tog-sound',particles:'tog-particles',cursor:'tog-cursor'};
+  Object.entries(toggles).forEach(([k,id])=>{
+    const el=$(id);if(!el)return;
+    el.checked=S.cfg[k]!==false;
+    el.addEventListener('change',()=>{S.cfg[k]=el.checked;sessionStorage.setItem('cfg',JSON.stringify(S.cfg));});
+  });
+  $('tog-cursor').addEventListener('change',e=>{cursor.style.opacity=e.target.checked?'1':'0';cursorRing.style.opacity=e.target.checked?'1':'0';});
+  $('tog-debug').addEventListener('change',e=>{S.debugVisible=e.target.checked;dbg.classList.toggle('visible',S.debugVisible);});
+  $('sl-speed').addEventListener('input',e=>{const v=parseFloat(e.target.value);document.documentElement.style.setProperty('--ts',`${.8*v}s cubic-bezier(0.23,1,0.32,1)`);document.documentElement.style.setProperty('--tm',`${.5*v}s cubic-bezier(0.23,1,0.32,1)`);});
+  $('color-accent').addEventListener('input',e=>{document.documentElement.style.setProperty('--accent',e.target.value);cursor.style.background=e.target.value;});
+  $('clear-tasks-btn').addEventListener('click',()=>{if(confirm('Clear all overview tasks?')){S.tasks=[];sessionStorage.setItem('tasks','[]');renderTasks();}});
+  $('clear-archive-btn').addEventListener('click',()=>{if(confirm('Clear the archive?')){S.archive=[];sessionStorage.removeItem('archive');renderArchive('all');}});
+  $('reset-btn').addEventListener('click',()=>{if(confirm('Reset everything to defaults?')){sessionStorage.clear();location.reload();}});
+}
+
+function renderMoodHistory(){
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const moodData=[{c:MOODS.satisfied.c,h:70},{c:MOODS.present.c,h:50},{c:MOODS.stressed.c,h:30},{c:MOODS.neglected.c,h:20},{c:MOODS.present.c,h:65},{c:MOODS.dreaming.c,h:40},{c:MOODS.present.c,h:55}];
+  $('mood-history').innerHTML=days.map((d,i)=>`<div class="mood-bar-wrap"><div class="mood-bar" style="height:${moodData[i].h}%;background:${moodData[i].c};opacity:0.55"></div><span class="mood-day-label">${d}</span></div>`).join('');
+}
+
+// ══ DEBUG ══
+document.addEventListener('keydown',e=>{if(e.key==='`'){S.debugVisible=!S.debugVisible;dbg.classList.toggle('visible',S.debugVisible);}});
+function updateDebug(){if(!S.debugVisible)return;$('db-state').textContent=S.mood;$('db-page').textContent=S.page;$('db-idle').textContent=S.idleTime+'s';$('db-clicks').textContent=S.clickTimes.filter(t=>Date.now()-t<2000).length;$('db-sat').textContent=S.saturate.toFixed(2);$('db-tasks').textContent=S.tasks.length;}
+
+init();
+</script>
+</body>
+</html>
