@@ -116,16 +116,21 @@ nav{display:flex;flex-direction:column;gap:4px}
 /* PARTICLES */
 .particle{position:fixed;width:4px;height:4px;border-radius:50%;pointer-events:none;z-index:200;animation:particleFly var(--dur,0.8s) ease forwards}
 @keyframes particleFly{0%{transform:translate(0,0) scale(1);opacity:0.8}100%{transform:translate(var(--tx,0),var(--ty,-40px)) scale(0);opacity:0}}
-.dust{position:fixed;pointer-events:none;z-index:5;opacity:0;transition:opacity 2s;font-size:6px;color:var(--text-ghost)}
+.dust{position:fixed;pointer-events:none;z-index:5000;opacity:0;transition:opacity 2.5s ease;font-size:10px;color:rgba(212,208,200,0.18);user-select:none}
 body.neglected .dust{opacity:1}
 
 /* EMOTIONAL STATE CSS */
-body.neglected .page-header h1{letter-spacing:0.08em;transform:rotate(-0.3deg) translateY(3px)}
-body.neglected #sidebar{transform:translateX(-3px)}
-body.neglected .stat-card:nth-child(1){transform:translateY(4px) rotate(0.2deg)}
-body.neglected .stat-card:nth-child(2){transform:translateY(-3px) rotate(-0.15deg)}
-body.neglected .stat-card:nth-child(3){transform:translateY(5px) rotate(0.25deg)}
-body.neglected #wordmark{letter-spacing:0.5em}
+.page-header h1{transition:letter-spacing 3s ease,transform 3s ease}
+#sidebar{transition:transform var(--ts)}
+.stat-card{transition:transform 3s ease,box-shadow var(--tm)}
+#wordmark{transition:letter-spacing 3s ease}
+body.neglected .page-header h1{letter-spacing:0.08em;transform:rotate(-0.3deg) translateY(4px)}
+body.neglected #sidebar{transform:translateX(-4px)}
+body.neglected #stats .stat-card:nth-child(1){transform:translateY(5px) rotate(0.25deg) !important}
+body.neglected #stats .stat-card:nth-child(2){transform:translateY(-4px) rotate(-0.18deg) !important}
+body.neglected #stats .stat-card:nth-child(3){transform:translateY(6px) rotate(0.28deg) !important}
+body.neglected #wordmark{letter-spacing:0.55em}
+body.neglected .section{transform:translateY(2px) rotate(0.1deg);transition:transform 3s ease}
 body.satisfied .stat-card,body.satisfied .section,body.satisfied .k-col,body.satisfied .settings-section{transform:translateY(-4px)}
 @keyframes flinch{0%{transform:translateY(0)}30%{transform:translateY(-3px)}60%{transform:translateY(1px)}100%{transform:translateY(0)}}
 .flinching{animation:flinch 0.25s ease}
@@ -423,7 +428,7 @@ function init(){
   $('greeting').textContent=h<5?'Still awake.':h<12?'Good morning.':h<17?'Good afternoon.':h<21?'Good evening.':'Late again.';
   thoughtArea.value=S.thought;
   renderTasks();renderKanban();renderArchive('all');renderMoodHistory();
-  initSettings();resizeCanvas();spawnDust();
+  initSettings();resizeCanvas();
   setInterval(tickIdle,1000);setInterval(updateDebug,500);
   sessionStorage.setItem('sessions',S.sessionCount+1);
   updateMood('present');
@@ -464,15 +469,29 @@ function tickIdle(){
 ['keydown','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,onActivity,{passive:true}));
 
 // ══ NEGLECT ══
-function enterNeglect(){if(S.mood==='neglected')return;updateMood('neglected');body.classList.add('neglected');animateDust(true);}
-function wakeUp(){body.classList.remove('neglected');animateDust(false);body.classList.add('waking');setTimeout(()=>body.classList.remove('waking'),700);updateMood('present');}
+function enterNeglect(){if(S.mood==='neglected')return;updateMood('neglected');body.classList.add('neglected');spawnDust();setTimeout(()=>animateDust(true),50);}
+function wakeUp(){body.classList.remove('neglected');animateDust(false);setTimeout(()=>{S.dustParticles.forEach(d=>d.remove());S.dustParticles=[];},2600);body.classList.add('waking');setTimeout(()=>body.classList.remove('waking'),700);updateMood('present');}
 
 // ══ DUST ══
 const dk=document.createElement('style');
-dk.textContent='@keyframes dF{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--x),calc(var(--y)*.5))}75%{transform:translate(calc(var(--x)*-.7),var(--y))}}';
+dk.textContent='@keyframes dF{0%{transform:translate(0,0) scale(1)}20%{transform:translate(var(--x),calc(var(--y)*.4)) scale(0.8)}50%{transform:translate(calc(var(--x)*1.2),calc(var(--y)*.8)) scale(1.1)}75%{transform:translate(calc(var(--x)*-.5),var(--y)) scale(0.9)}100%{transform:translate(0,0) scale(1)}}';
 document.head.appendChild(dk);
-function spawnDust(){for(let i=0;i<12;i++){const d=document.createElement('div');d.className='dust';d.innerHTML='·';d.style.left=Math.random()*100+'vw';d.style.top=Math.random()*100+'vh';d.style.setProperty('--x',(Math.random()*80-40)+'px');d.style.setProperty('--y',(Math.random()*-80-20)+'px');d.style.animation=`dF ${6+Math.random()*8}s ease-in-out infinite ${Math.random()*6}s`;body.appendChild(d);S.dustParticles.push(d);}}
-function animateDust(show){S.dustParticles.forEach(d=>d.style.opacity=show?'1':'0');}
+const DUST_CHARS=['·','∙','•','⋅','˙','*','✦','⁺'];
+function spawnDust(){
+  S.dustParticles.forEach(d=>d.remove());S.dustParticles=[];
+  for(let i=0;i<18;i++){
+    const d=document.createElement('div');d.className='dust';
+    d.textContent=DUST_CHARS[Math.floor(Math.random()*DUST_CHARS.length)];
+    d.style.left=Math.random()*100+'vw';
+    d.style.top=Math.random()*100+'vh';
+    d.style.fontSize=(6+Math.random()*8)+'px';
+    d.style.setProperty('--x',(Math.random()*120-60)+'px');
+    d.style.setProperty('--y',(Math.random()*-100-20)+'px');
+    d.style.animation=`dF ${7+Math.random()*9}s ease-in-out infinite ${Math.random()*8}s`;
+    body.appendChild(d);S.dustParticles.push(d);
+  }
+}
+function animateDust(show){S.dustParticles.forEach(d=>{void d.offsetWidth;d.style.opacity=show?'1':'0';});}
 
 // ══ STRESS ══
 document.addEventListener('click',e=>{
